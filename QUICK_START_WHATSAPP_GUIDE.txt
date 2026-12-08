@@ -1,0 +1,35 @@
+========================================================================
+   CAREPULSE AI - PATIENT ACTIVITY & INACTIVITY MONITOR
+   Quick-Start Guide
+========================================================================
+(Demonstration software - not a medical device. Vitals are simulated.)
+
+STEP 1 - UNZIP
+  Right-click the zip -> "Extract All..." (Windows) or double-click (Mac).
+  Do not run it from inside the zip.
+
+STEP 2 - INSTALL PYTHON (once)
+  Get Python 3.10-3.12 from https://www.python.org/downloads/
+  Windows: tick "Add python.exe to PATH" in the installer.
+
+STEP 3 - START
+  Windows : double-click  start_website.bat
+  Mac     : double-click  start_website.command  (first time: right-click -> Open)
+  Linux   : ./start_website.sh
+
+  The first start downloads the required packages automatically
+  (needs internet once; takes a few minutes). Your browser then opens
+  http://localhost:5000 by itself. Later starts take a few seconds.
+
+LOGIN: username  admin   password  civil
+
+NO CAMERA? No problem - a built-in simulation runs automatically.
+
+DESKTOP WINDOW (optional): start_desktop.bat / .command / .sh
+  Q quit | A acknowledge alarm | D webcam<->simulation | S snapshot | K skeleton
+
+PHONE / QUICK LOOK (no install): open CarePulse_Offline_Preview.html
+  in Safari or Chrome - it works completely offline.
+
+HELP: see README.md (Troubleshooting section).
+========================================================================

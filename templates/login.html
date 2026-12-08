@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CarePulse AI - Sign in</title>
+    <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/login.css">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AB%80%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+    <main class="login-wrap">
+        <form class="login-card" method="post" autocomplete="on">
+            <div class="login-logo"><i class="fa-solid fa-heart-pulse"></i></div>
+            <h1>CarePulse <span>ICU Monitor</span></h1>
+            <p class="login-sub">Authorised staff only. Please sign in to continue.</p>
+
+            {% if error %}<div class="login-error" role="alert"><i class="fa-solid fa-triangle-exclamation"></i> {{ error }}</div>{% endif %}
+
+            <label for="username">Username</label>
+            <div class="field"><i class="fa-solid fa-user"></i>
+                <input id="username" name="username" type="text" autocomplete="username" required autofocus></div>
+
+            <label for="password">Password</label>
+            <div class="field"><i class="fa-solid fa-lock"></i>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <button type="button" class="eye" id="togglePwd" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div>
+
+            <button class="login-btn" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Sign in</button>
+            <p class="login-foot">Demonstration software - not a certified medical device.</p>
+        </form>
+    </main>
+    <script>
+        document.getElementById("togglePwd").addEventListener("click", function () {
+            var f = document.getElementById("password");
+            var show = f.type === "password";
+            f.type = show ? "text" : "password";
+            this.innerHTML = show ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CarePulse AI - Clinical Patient Activity, Posture & Safety Monitor</title>
+    <!-- Fonts, icons & charts are bundled locally (works fully offline) -->
+    <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+    <script src="/static/vendor/chartjs/chart.umd.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AB%80%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="dark-theme">
+
+    <!-- Top Navigation Header -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="logo-badge">
+                <i class="fa-solid fa-heart-pulse logo-icon"></i>
+            </div>
+            <div>
+                <div class="brand-line">
+                    <h1 class="brand-title">CarePulse <span class="brand-accent">ICU Monitor</span></h1>
+                    <span class="version-pill">v3.0 AI-Pose</span>
+                </div>
+                <p class="brand-subtitle">AI Skeletal Pose • Posture Angle Analysis • Inactivity Safety Guard</p>
+            </div>
+        </div>
+
+        <div class="header-center">
+            <div class="live-pill active" id="systemStatusPill">
+                <span class="live-dot"></span>
+                <span id="systemStatusText">CONTINUOUS GUARD</span>
+            </div>
+            <div class="source-pill" id="sourcePill">
+                <i class="fa-solid fa-video"></i>
+                <span id="sourceText">Initializing Feed...</span>
+            </div>
+            <div class="clock-display">
+                <i class="fa-regular fa-clock"></i>
+                <span id="liveClock">--:--:--</span>
+            </div>
+        </div>
+
+        <div class="header-right">
+            <!-- WhatsApp Downloadable Package Button -->
+            <a href="/download/whatsapp-package" class="btn btn-whatsapp" id="whatsappPkgBtn" title="Download ZIP ready to share via WhatsApp">
+                <i class="fa-brands fa-whatsapp"></i>
+                <span>Download for WhatsApp</span>
+            </a>
+            <!-- Nurse Call Button -->
+            <button class="btn btn-nurse" id="nurseCallBtn" title="Dispatch Immediate Nurse Call">
+                <i class="fa-solid fa-bell"></i>
+                <span>Nurse Call</span>
+            </button>
+            <!-- Audio Alarm Selector -->
+            <button class="btn btn-audio" id="audioToggleBtn" title="Toggle Alarm Sound">
+                <i class="fa-solid fa-volume-high" id="audioIcon"></i>
+                <span>Sound: ON</span>
+            </button>
+            <button class="btn btn-outline" id="openSettingsBtn">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Settings</span>
+            </button>
+            <a class="btn btn-outline" id="logoutBtn" href="/logout" title="Sign out">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>Logout</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Emergency Critical Alert Banner -->
+    <div class="emergency-banner hidden" id="emergencyBanner">
+        <div class="emergency-content">
+            <div class="emergency-icon-wrap">
+                <i class="fa-solid fa-triangle-exclamation emergency-icon"></i>
+            </div>
+            <div class="emergency-info">
+                <h3 id="alarmHeading">CRITICAL INACTIVITY ALARM TRIGGERED</h3>
+                <p>No patient movement detected for <span id="alarmDurationText" class="highlight-warn">10.0s</span> (Safety Threshold: <span id="alarmThresholdText">10s</span>). Nurse assessment required!</p>
+            </div>
+            <div class="emergency-actions">
+                <button class="btn btn-danger-pulse" id="ackAlarmBtn">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span>Acknowledge & Silence</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div class="toast hidden" id="appToast">
+        <i class="fa-solid fa-circle-info" id="toastIcon"></i>
+        <span id="toastMsg">Notification message</span>
+    </div>
+
+    <!-- Main Dashboard Container -->
+    <main class="dashboard-grid">
+
+        <!-- Left Column: Video Surveillance Feed -->
+        <section class="card video-card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <i class="fa-solid fa-video text-cyan"></i>
+                    <h2>Live Vision & Skeletal Pose Feed</h2>
+                </div>
+                <div class="card-actions">
+                    <button class="icon-btn" id="skeletonToggleBtn" title="Toggle Skeleton Overlay"><i class="fa-solid fa-bone"></i> Skeleton: ON</button>
+                    <button class="icon-btn" id="snapshotBtn" title="Take Instant Camera Snapshot"><i class="fa-solid fa-camera"></i> Snapshot</button>
+                    <button class="icon-btn" id="fullScreenBtn" title="Full Screen"><i class="fa-solid fa-expand"></i></button>
+                    <button class="icon-btn" id="toggleModeBtn" title="Switch Input Source"><i class="fa-solid fa-shuffle"></i> Input</button>
+                </div>
+            </div>
+
+            <div class="video-container" id="videoWrapper">
+                <img src="/video_feed" alt="Patient Video Stream" draggable="false" class="video-stream" id="videoFeed">
+                <div class="video-hud-overlay">
+                    <div class="hud-top-bar">
+                        <span class="hud-tag" id="hudPatientTag"><i class="fa-solid fa-user"></i> P001</span>
+                        <span class="hud-tag" id="hudWardTag"><i class="fa-solid fa-hospital"></i> WARD-A</span>
+                        <span class="hud-tag" id="hudPostureTag"><i class="fa-solid fa-person-shelter"></i> Posture: --</span>
+                        <span class="hud-tag font-mono" id="hudAngleTag"><i class="fa-solid fa-compass"></i> Tilt: 0°</span>
+                    </div>
+                    <div class="hud-bottom-bar">
+                        <span class="fps-badge"><i class="fa-solid fa-bolt"></i> <span id="fpsVal">0.0</span> FPS video</span>
+                        <span class="fps-badge" id="aiBadge" title="AI analysis speed and device"><i class="fa-solid fa-microchip"></i> <span id="aiText">AI --</span></span>
+                        <div class="hud-mini-meter">
+                            <span class="meter-label">Activity:</span>
+                            <div class="meter-track">
+                                <div class="meter-fill" id="hudMotionMeter" style="width: 15%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Video Status Bar -->
+            <div class="video-footer">
+                <div class="quick-status-item">
+                    <span class="qs-label">Inactivity Duration</span>
+                    <span class="qs-value font-mono" id="qsInactivity">0.0s</span>
+                </div>
+                <div class="quick-status-item">
+                    <span class="qs-label">Motion Score</span>
+                    <span class="qs-value font-mono" id="qsMotion">0.00</span>
+                </div>
+                <div class="quick-status-item">
+                    <span class="qs-label">Safety State</span>
+                    <span class="qs-value" id="qsAlarmStatus"><span class="badge badge-success">STABLE</span></span>
+                </div>
+                <div class="quick-status-item">
+                    <span class="qs-label">Session Uptime</span>
+                    <span class="qs-value font-mono" id="qsUptime">0s</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Column: Patient Identity & Multi-Parameter Clinical Vitals -->
+        <section class="card status-card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <i class="fa-solid fa-hospital-user text-emerald"></i>
+                    <h2>Patient Profile & Clinical Telemetry</h2>
+                </div>
+                <span class="badge badge-info" id="roomBadge">Room 304 - Bed 2</span>
+            </div>
+
+            <!-- Patient Profile Identity Box -->
+            <div class="patient-identity-box">
+                <div class="patient-avatar">
+                    <i class="fa-solid fa-user-injured"></i>
+                </div>
+                <div class="patient-details">
+                    <div class="patient-name-row">
+                        <h3 id="patientNameText">Eleanor Vance</h3>
+                        <span class="age-chip"><span id="patientAgeText">68</span> yrs</span>
+                    </div>
+                    <div class="patient-meta">
+                        <span><strong class="text-muted">ID:</strong> <span id="patientIdText" class="font-mono">P001</span></span>
+                        <span><strong class="text-muted">Condition:</strong> <span id="conditionText">Post-Op Observation</span></span>
+                        <span><strong class="text-muted">Ward:</strong> <span id="wardIdText">WARD-A</span></span>
+                    </div>
+                </div>
+                <div class="patient-safety-score">
+                    <span class="safety-title">Safety Status</span>
+                    <span class="safety-pill" id="safetyPill">NORMAL</span>
+                </div>
+            </div>
+
+            <!-- Clinical Telemetry Grid -->
+            <div class="metrics-grid">
+                <!-- Posture Card (Upgraded Accuracy) -->
+                <div class="metric-box" id="postureBox">
+                    <div class="metric-icon-wrap" id="postureIconWrap">
+                        <i class="fa-solid fa-chair" id="postureIcon"></i>
+                    </div>
+                    <div class="metric-info">
+                        <span class="metric-label">AI Detected Posture</span>
+                        <h4 class="metric-value" id="postureValue">Sitting</h4>
+                        <div class="metric-subline">
+                            <span class="badge badge-sm badge-info font-mono" id="postureConfBadge">95% Conf</span>
+                            <span class="metric-hint">Spine: <strong class="font-mono" id="torsoAngleText">85°</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Motion Level Card -->
+                <div class="metric-box">
+                    <div class="metric-icon-wrap bg-cyan-soft">
+                        <i class="fa-solid fa-wave-square text-cyan"></i>
+                    </div>
+                    <div class="metric-info">
+                        <span class="metric-label">Patient Motion Delta</span>
+                        <h4 class="metric-value font-mono" id="motionScoreVal">0.00</h4>
+                        <div class="mini-bar">
+                            <div class="mini-bar-fill" id="motionBarFill" style="width: 10%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Inactivity Countdown -->
+                <div class="metric-box" id="inactivityBox">
+                    <div class="metric-icon-wrap bg-amber-soft">
+                        <i class="fa-solid fa-hourglass-half text-amber" id="inactivityIcon"></i>
+                    </div>
+                    <div class="metric-info">
+                        <span class="metric-label">Motionless Timer</span>
+                        <h4 class="metric-value font-mono" id="inactivityVal">0.0s</h4>
+                        <span class="metric-hint">Alert Trigger: <strong class="font-mono text-cyan" id="threshHint">10s</strong></span>
+                    </div>
+                </div>
+
+                <!-- Heart Rate / Pulse -->
+                <div class="metric-box">
+                    <div class="metric-icon-wrap bg-red-soft">
+                        <i class="fa-solid fa-heart-pulse text-red"></i>
+                    </div>
+                    <div class="metric-info">
+                        <span class="metric-label">Heart Rate (Simulated)</span>
+                        <div class="vitals-row">
+                            <h4 class="metric-value font-mono text-red" id="heartRateVal">72</h4>
+                            <span class="vital-unit">BPM</span>
+                        </div>
+                        <span class="metric-hint">SpO2 (sim): <strong class="font-mono text-emerald" id="spo2Val">98%</strong> • Resp: <strong class="font-mono" id="respVal">16</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Clinical Flags Strip -->
+            <div class="indicators-section">
+                <span class="section-label">Real-Time Clinical Status Flags</span>
+                <div class="indicators-list">
+                    <div class="indicator-item" id="staffFlag">
+                        <div class="indicator-dot"></div>
+                        <i class="fa-solid fa-user-nurse"></i>
+                        <span>Medical Staff / Caregiver Present</span>
+                    </div>
+                    <div class="indicator-item" id="mealFlag">
+                        <div class="indicator-dot"></div>
+                        <i class="fa-solid fa-utensils"></i>
+                        <span>Food / Beverage Intake Active</span>
+                    </div>
+                    <div class="indicator-item" id="restFlag">
+                        <div class="indicator-dot"></div>
+                        <i class="fa-solid fa-bed-pulse"></i>
+                        <span>Rest / Low-Motion State</span>
+                    </div>
+                    <div class="indicator-item" id="sleepFlag">
+                        <div class="indicator-dot"></div>
+                        <i class="fa-solid fa-moon"></i>
+                        <span>Deep Sleep Phase</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Waveform / Telemetry Graph -->
+        <section class="card chart-card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <i class="fa-solid fa-chart-line text-cyan"></i>
+                    <h2>Patient Motion & Inactivity Waveform (Real-Time 60s)</h2>
+                </div>
+                <div class="chart-legend-custom">
+                    <span class="legend-chip"><span class="dot-chip cyan"></span> Motion Delta</span>
+                    <span class="legend-chip"><span class="dot-chip amber"></span> Inactivity (s)</span>
+                    <span class="legend-chip"><span class="dot-chip red"></span> Heart Rate (BPM)</span>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="motionChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Shift Aggregates & Statistics -->
+        <section class="card summary-card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <i class="fa-solid fa-clipboard-check text-purple"></i>
+                    <h2>Shift Aggregates & Clinical Metrics</h2>
+                </div>
+                <button class="btn btn-sm btn-outline" id="refreshSummaryBtn"><i class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+
+            <div class="summary-stats-grid">
+                <div class="stat-tile">
+                    <div class="stat-icon text-cyan"><i class="fa-solid fa-user-nurse"></i></div>
+                    <div class="stat-body">
+                        <h3 class="stat-number font-mono" id="statStaffVisits">0</h3>
+                        <span class="stat-desc">Staff Checkups</span>
+                    </div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-icon text-emerald"><i class="fa-solid fa-mug-hot"></i></div>
+                    <div class="stat-body">
+                        <h3 class="stat-number font-mono" id="statMealIntakes">0</h3>
+                        <span class="stat-desc">Meal Intakes</span>
+                    </div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-icon text-indigo"><i class="fa-solid fa-bed"></i></div>
+                    <div class="stat-body">
+                        <h3 class="stat-number font-mono" id="statSleepPhases">0</h3>
+                        <span class="stat-desc">Sleep Cycles</span>
+                    </div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-icon text-red"><i class="fa-solid fa-bell"></i></div>
+                    <div class="stat-body">
+                        <h3 class="stat-number font-mono" id="statAlarmEvents">0</h3>
+                        <span class="stat-desc">Inactivity Alarms</span>
+                    </div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-icon text-amber"><i class="fa-solid fa-person-falling"></i></div>
+                    <div class="stat-body">
+                        <h3 class="stat-number font-mono" id="statFallEvents">0</h3>
+                        <span class="stat-desc">Fall / Collapse Alerts</span>
+                    </div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-icon text-purple"><i class="fa-solid fa-headset"></i></div>
+                    <div class="stat-body">
+                        <h3 class="stat-number font-mono" id="statNurseCalls">0</h3>
+                        <span class="stat-desc">Nurse Call Requests</span>
+                    </div>
+                </div>
+                <div class="stat-tile full-width">
+                    <div class="stat-icon text-cyan"><i class="fa-solid fa-stopwatch"></i></div>
+                    <div class="stat-body">
+                        <h3 class="stat-number font-mono" id="statTotalSleep">0 min 0 sec</h3>
+                        <span class="stat-desc">Cumulative Monitored Sleep Time</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Full Width Activity Log & Download Center -->
+        <section class="card logs-card full-span">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <i class="fa-solid fa-list-check text-emerald"></i>
+                    <h2>Chronological Activity Event Log</h2>
+                </div>
+                <div class="card-actions">
+                    <a href="/download/whatsapp-package" class="btn btn-sm btn-whatsapp"><i class="fa-brands fa-whatsapp"></i> WhatsApp Package</a>
+                    <a href="/download/activity_log.csv" class="btn btn-sm btn-outline"><i class="fa-solid fa-download"></i> Activity CSV</a>
+                    <a href="/download/frame_log.csv" class="btn btn-sm btn-outline"><i class="fa-solid fa-table"></i> Frame Telemetry CSV</a>
+                    <a href="/download/summary.json" class="btn btn-sm btn-outline"><i class="fa-solid fa-file-code"></i> Summary JSON</a>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="data-table" id="activityTable">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Event Type</th>
+                            <th>Patient ID</th>
+                            <th>Ward / Camera</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Duration</th>
+                            <th>Confidence</th>
+                            <th>Record Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activityTableBody">
+                        <tr>
+                            <td colspan="9" class="text-center text-muted">Awaiting activity events...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="app-footer">
+        CarePulse AI is demonstration software, not a certified medical device. Heart rate, SpO2 and respiration values are
+        simulated from activity and are not real measurements. Do not rely on it for clinical decisions.
+    </footer>
+
+    <!-- Calibration & Settings Modal -->
+    <div class="modal-overlay hidden" id="settingsModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="fa-solid fa-sliders text-cyan"></i>
+                    <h3>Patient Profile & AI Calibration Settings</h3>
+                </div>
+                <button class="icon-btn" id="closeSettingsModal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="settingsForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cfgPatientId">Patient ID</label>
+                            <input type="text" id="cfgPatientId" value="P001" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="cfgPatientName">Full Name</label>
+                            <input type="text" id="cfgPatientName" value="Eleanor Vance" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cfgPatientAge">Age</label>
+                            <input type="number" id="cfgPatientAge" value="68" min="1" max="120" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="cfgCondition">Clinical Condition</label>
+                            <input type="text" id="cfgCondition" value="Post-Op Cardiac Observation" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cfgWardId">Ward / Unit</label>
+                            <input type="text" id="cfgWardId" value="WARD-A" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="cfgRoomId">Room / Bed</label>
+                            <input type="text" id="cfgRoomId" value="Room 304 - Bed 2" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group range-group">
+                        <div class="range-header">
+                            <label for="cfgNoMotionSeconds">No-Motion Inactivity Alarm Threshold</label>
+                            <span class="range-val font-mono" id="cfgNoMotionVal">10s</span>
+                        </div>
+                        <input type="range" id="cfgNoMotionSeconds" min="5" max="60" step="1" value="10">
+                        <span class="form-help">Trigger emergency nurse alarm when patient is motionless for this many seconds.</span>
+                    </div>
+
+                    <div class="form-group range-group">
+                        <div class="range-header">
+                            <label for="cfgMotionThreshold">Motion Sensitivity Threshold</label>
+                            <span class="range-val font-mono" id="cfgMotionThreshVal">2.0</span>
+                        </div>
+                        <input type="range" id="cfgMotionThreshold" min="0.5" max="10.0" step="0.5" value="2.0">
+                        <span class="form-help">Lower values detect shallow chest breathing; higher values filter ambient noise.</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Camera Mounting Perspective (Improves Posture Accuracy)</label>
+                        <div class="radio-cards">
+                            <label class="radio-card">
+                                <input type="radio" name="cameraAngle" value="desk" id="angleDesk" checked>
+                                <div class="radio-content">
+                                    <i class="fa-solid fa-laptop"></i>
+                                    <span>Eye-Level / Desk Webcam</span>
+                                </div>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="cameraAngle" value="overhead" id="angleOverhead">
+                                <div class="radio-content">
+                                    <i class="fa-solid fa-video"></i>
+                                    <span>Overhead / Wall Mount</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Video Input Stream Source</label>
+                        <div class="radio-cards">
+                            <label class="radio-card">
+                                <input type="radio" name="videoSource" value="0" id="srcCam0" checked>
+                                <div class="radio-content">
+                                    <i class="fa-solid fa-camera"></i>
+                                    <span>Webcam #0</span>
+                                </div>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="videoSource" value="1" id="srcCam1">
+                                <div class="radio-content">
+                                    <i class="fa-solid fa-camera-rotate"></i>
+                                    <span>Webcam #1</span>
+                                </div>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="videoSource" value="demo" id="srcDemo">
+                                <div class="radio-content">
+                                    <i class="fa-solid fa-flask"></i>
+                                    <span>Simulation</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline" id="cancelSettingsBtn">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save & Calibrate</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
